@@ -1,10 +1,54 @@
 from __future__ import annotations
 
+import re
+
 import numpy as np
-from PyQt6 import QtGui
+
+try:  # PyQt6 is optional: the ray-tracing engine must import headless (WC-OVC-001 S2)
+    from PyQt6 import QtGui
+
+    _HAS_PYQT6 = True
+except ImportError:  # pragma: no cover - exercised by test_engine_imports_without_pyqt6
+    QtGui = None
+    _HAS_PYQT6 = False
+
+_HEX_RE = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
 
-def qcolor_from_hex(h: str, fallback: str = "#DC143C") -> QtGui.QColor:
+class _FallbackColor:
+    """Lightweight stand-in for QColor when PyQt6 is not installed
+    (ported from Englund-Garage/optiverse 9a9c71b)."""
+
+    __slots__ = ("_r", "_g", "_b")
+
+    def __init__(self, r: int = 0, g: int = 0, b: int = 0):
+        self._r, self._g, self._b = r, g, b
+
+    def red(self) -> int:
+        return self._r
+
+    def green(self) -> int:
+        return self._g
+
+    def blue(self) -> int:
+        return self._b
+
+    def isValid(self) -> bool:
+        return True
+
+    def name(self) -> str:
+        return f"#{self._r:02x}{self._g:02x}{self._b:02x}"
+
+
+def _parse_hex(h: str) -> tuple[int, int, int] | None:
+    m = _HEX_RE.match(h.strip() if isinstance(h, str) else "")
+    if not m:
+        return None
+    hx = m.group(1)
+    return int(hx[0:2], 16), int(hx[2:4], 16), int(hx[4:6], 16)
+
+
+def qcolor_from_hex(h: str, fallback: str = "#DC143C"):
     """
     Convert hex color string to QColor.
 
@@ -15,6 +59,9 @@ def qcolor_from_hex(h: str, fallback: str = "#DC143C") -> QtGui.QColor:
     Returns:
         QColor instance
     """
+    if not _HAS_PYQT6:
+        rgb = _parse_hex(h) or _parse_hex(fallback) or (220, 20, 60)
+        return _FallbackColor(*rgb)
     try:
         c = QtGui.QColor(h)
         return c if c.isValid() else QtGui.QColor(fallback)
@@ -22,7 +69,7 @@ def qcolor_from_hex(h: str, fallback: str = "#DC143C") -> QtGui.QColor:
         return QtGui.QColor(fallback)
 
 
-def hex_from_qcolor(c: QtGui.QColor) -> str:
+def hex_from_qcolor(c) -> str:
     """
     Convert QColor to hex color string.
 

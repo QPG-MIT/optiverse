@@ -40,7 +40,13 @@ Homepage = "https://github.com/QPG-MIT/optiverse"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
-packages = ["optiverse"]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+optiverse = ["objects/library/**/*", "ui/icons/**/*", "ui/styles/*.qss"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
